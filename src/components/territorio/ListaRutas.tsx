@@ -30,6 +30,7 @@ interface ListaRutasProps {
   onExportar: (ruta: RutaItem) => void;
   isExportando: boolean;
   onTrasladar?: (ruta: RutaItem) => void;
+  onEliminar: (ruta: RutaItem) => void;
 }
 
 /** Panel lateral de rutas: búsqueda, filtros de sucursal y zona (encadenados) y lista con el color de su zona */
@@ -53,6 +54,7 @@ export function ListaRutas({
   onExportar,
   isExportando,
   onTrasladar,
+  onEliminar,
 }: ListaRutasProps) {
   const sinZonas = !isLoading && zonas.length === 0;
   const nombreZona = (id: number) => zonas.find((z) => z.id === id)?.zona ?? '—';
@@ -156,7 +158,7 @@ export function ListaRutas({
               {/* En escritorio las acciones están en la tarjeta sobre el polígono; en el celular el
                   mapa y la lista no se ven a la vez, así que se mantienen aquí */}
               {elegida && (
-                <div className="flex gap-2 px-4 pb-3 pl-9 lg:hidden">
+                <div className="flex flex-wrap gap-2 px-4 pb-3 pl-9 lg:hidden">
                   <Button variant="secondary" size="sm" onClick={() => onEditar(r)}>
                     Editar
                   </Button>
@@ -168,6 +170,9 @@ export function ListaRutas({
                       Trasladar
                     </Button>
                   )}
+                  <Button variant="danger" size="sm" onClick={() => onEliminar(r)}>
+                    Eliminar
+                  </Button>
                 </div>
               )}
             </li>

@@ -12,6 +12,7 @@ import { BarraModoMapa } from '@/components/territorio/BarraModoMapa';
 import { LeyendaMapa } from '@/components/territorio/LeyendaMapa';
 import { TarjetaRuta } from '@/components/territorio/TarjetaRuta';
 import { BotonPlegarPanel, SelectorVistaMovil, type VistaMovil } from '@/components/territorio/ControlesPanelMapa';
+import { EliminarRutaModal } from '@/components/territorio/EliminarRutaModal';
 import { TrasladarRutaModal } from '@/components/territorio/TrasladarRutaModal';
 import Alert from '@/components/ui/Alert';
 import { cn } from '@/utils/cn';
@@ -53,6 +54,9 @@ export function RutasPanel() {
   const [isTrasladando, setIsTrasladando] = useState(false);
   // El rechazo se muestra dentro del modal: el aviso flotante quedaría detrás de su fondo
   const [errorTraslado, setErrorTraslado] = useState<string | null>(null);
+  const [rutaAEliminar, setRutaAEliminar] = useState<RutaItem | null>(null);
+  const [isEliminando, setIsEliminando] = useState(false);
+  const [errorEliminacion, setErrorEliminacion] = useState<string | null>(null);
 
   // Supervisors cannot transfer routes (CU-06 actors: Gerencia, Fiscalizador)
   const puedeTraslado = user ? alcanceDeRutas(user).tipo !== 'supervisor' : false;
@@ -83,6 +87,15 @@ export function RutasPanel() {
     setErrorTraslado(null);
     setTrasladoRuta(null);
   };
+  const abrirEliminar = (ruta: RutaItem) => {
+    setErrorEliminacion(null);
+    setRutaAEliminar(ruta);
+  };
+  const cerrarEliminar = () => {
+    if (isEliminando) return;
+    setErrorEliminacion(null);
+    setRutaAEliminar(null);
+  };
 
   const guardar = () => accion(g.submit(), 'guardar la ruta');
   const zonaFiltrada = g.zonas.find((z) => z.id === g.filtroZona);
@@ -106,6 +119,7 @@ export function RutasPanel() {
       }}
       onExportar={() => exportarRuta(rutaElegida)}
       onTrasladar={puedeTraslado ? () => abrirTraslado(rutaElegida) : undefined}
+      onEliminar={() => abrirEliminar(rutaElegida)}
       onCerrar={() => g.setSeleccionId(null)}
     />
   );
@@ -133,6 +147,35 @@ export function RutasPanel() {
       setErrorTraslado('Ocurrió un error inesperado.');
     } finally {
       setIsTrasladando(false);
+    }
+  };
+
+  const handleConfirmarEliminar = async () => {
+    if (!rutaAEliminar) return;
+    const eliminadaId = rutaAEliminar.id;
+    setIsEliminando(true);
+    setErrorEliminacion(null);
+    try {
+      const res = await fetch(`/api/admin/rutas/${eliminadaId}`, { method: 'DELETE' });
+      let data: { error?: string } = {};
+      try {
+        data = (await res.json()) as { error?: string };
+      } catch (parseErr: unknown) {
+        logger.error('Respuesta de eliminación sin JSON válido:', parseErr);
+      }
+      if (!res.ok) {
+        setErrorEliminacion(data.error ?? 'No se pudo eliminar la ruta.');
+      } else {
+        setRutaAEliminar(null);
+        if (g.seleccionId === eliminadaId) g.setSeleccionId(null);
+        g.showToast('success', 'Ruta eliminada correctamente.');
+        accion(g.reload(), 'recargar rutas');
+      }
+    } catch (err: unknown) {
+      logger.error('Error al eliminar ruta:', err);
+      setErrorEliminacion('Ocurrió un error inesperado.');
+    } finally {
+      setIsEliminando(false);
     }
   };
 
@@ -193,6 +236,7 @@ export function RutasPanel() {
             onExportar={exportarRuta}
             isExportando={g.isExportando}
             onTrasladar={puedeTraslado ? abrirTraslado : undefined}
+            onEliminar={abrirEliminar}
           />
         )}
       </aside>
@@ -268,6 +312,15 @@ export function RutasPanel() {
         error={errorTraslado}
         onConfirm={handleConfirmarTraslado}
         onCancel={cerrarTraslado}
+      />
+
+      <EliminarRutaModal
+        ruta={rutaAEliminar}
+        nombreZona={rutaAEliminar ? (g.zonas.find((z) => z.id === rutaAEliminar.id_zona)?.zona ?? '') : ''}
+        isSubmitting={isEliminando}
+        error={errorEliminacion}
+        onConfirm={() => accion(handleConfirmarEliminar(), 'eliminar la ruta')}
+        onCancel={cerrarEliminar}
       />
     </div>
   );

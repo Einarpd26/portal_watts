@@ -147,6 +147,7 @@ export const ACCIONES_BITACORA = [
   'CREAR_ZONA',
   'EDITAR_ZONA',
   'ELIMINAR_ZONA',
+  'ELIMINAR_RUTA',
   'ASIGNAR_SUPERVISOR_ZONA',
   'QUITAR_SUPERVISOR_ZONA',
   'ASIGNAR_VENDEDOR_EQUIPO',
@@ -240,6 +241,7 @@ export function getAccionBadgeClasses(accion: string): string {
     case 'ELIMINAR_SUCURSAL':
     case 'ELIMINAR_CARGO':
     case 'ELIMINAR_ZONA':
+    case 'ELIMINAR_RUTA':
     case 'QUITAR_SUPERVISOR_ZONA':
     case 'QUITAR_VENDEDOR_EQUIPO':
     case 'QUITAR_VENDEDOR_SLOT':
