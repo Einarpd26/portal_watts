@@ -13,6 +13,7 @@ interface TarjetaRutaProps {
   onExportar: () => void;
   /** Ausente si quien opera no puede trasladar rutas (el Supervisor, CU-06) */
   onTrasladar?: () => void;
+  onEliminar: () => void;
   onCerrar: () => void;
 }
 
@@ -29,6 +30,7 @@ export function TarjetaRuta({
   onEditarDatos,
   onExportar,
   onTrasladar,
+  onEliminar,
   onCerrar,
 }: TarjetaRutaProps) {
   return (
@@ -76,6 +78,9 @@ export function TarjetaRuta({
             Trasladar
           </Button>
         )}
+        <Button variant="danger" size="sm" onClick={onEliminar}>
+          Eliminar
+        </Button>
       </div>
     </article>
   );

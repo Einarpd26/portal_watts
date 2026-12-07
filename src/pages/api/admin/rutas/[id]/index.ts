@@ -1,6 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { registrarBitacoraDesdeSesion } from '@/lib/bitacora';
-import { exportarRutas, guardarRuta, obtenerRuta } from '@/lib/rutas';
+import { eliminarRuta, exportarRutas, guardarRuta, obtenerRuta } from '@/lib/rutas';
 import { codigoDeZona, geoJsonComoTexto, resolverContextoRutas, responderFalloGuardado } from '@/lib/rutasApi';
 import { interpretarGeoJson, validarRuta } from '@/utils/rutaValidation';
 import { logger } from '@/lib/logger';
@@ -9,10 +9,10 @@ import { logger } from '@/lib/logger';
 export const config = { api: { bodyParser: { sizeLimit: '700kb' } } };
 
 // Rutas comerciales (CU-05): consulta con el polígono completo (para editarlo en el mapa sin perder
-// el detalle que el listado simplifica), edición de datos y reemplazo opcional del polígono. La
-// ruta no cambia de zona aquí: el traslado es CU-06.
+// el detalle que el listado simplifica), edición de datos, reemplazo opcional del polígono y baja.
+// La ruta no cambia de zona aquí: el traslado es CU-06.
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
-  if (req.method !== 'GET' && req.method !== 'PATCH') {
+  if (req.method !== 'GET' && req.method !== 'PATCH' && req.method !== 'DELETE') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
@@ -42,6 +42,28 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         return res.status(500).json({ error: 'No se pudo consultar la ruta.' });
       }
       return res.status(200).json({ ruta: completa.data[0] });
+    }
+
+    if (req.method === 'DELETE') {
+      const resultado = await eliminarRuta(id);
+      if (!resultado.ok) {
+        if (resultado.error === 'en_uso') {
+          return res.status(409).json({ error: 'No se puede eliminar: la ruta tiene clientes asociados.' });
+        }
+        return res
+          .status(resultado.error === 'no_encontrada' ? 404 : 500)
+          .json({ error: resultado.error === 'no_encontrada' ? 'La ruta no existe.' : 'No se pudo eliminar la ruta.' });
+      }
+
+      await registrarBitacoraDesdeSesion(
+        caller,
+        'TERRITORIO',
+        'ELIMINAR_RUTA',
+        `Se eliminó la ruta ${ruta.data.codigo_ruta} "${ruta.data.ruta}" (ID ${id})`,
+        req,
+        { id, codigo_ruta: ruta.data.codigo_ruta, id_zona: ruta.data.id_zona, id_sucursal: ruta.data.id_sucursal }
+      );
+      return res.status(200).json({ success: true });
     }
 
     const cuerpo = (req.body ?? {}) as Record<string, unknown>;

@@ -2,8 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import type { IncomingMessage } from "node:http";
 import {
+  ACCIONES_BITACORA,
   construirFiltroBitacoraSucursal,
   formatToUtcString,
+  getAccionBadgeClasses,
   getClientIp,
   getClientUserAgent,
   sanitizarTerminoBusqueda,
@@ -107,4 +109,9 @@ test("Bitácora Utils: construirFiltroBitacoraSucursal escapa comillas en correo
 
 test("Bitácora Utils: construirFiltroBitacoraSucursal devuelve null sin personal", () => {
   assert.strictEqual(construirFiltroBitacoraSucursal([], []), null);
+});
+
+test("Bitácora Utils: ELIMINAR_RUTA está registrada con badge destructivo", () => {
+  assert.ok(ACCIONES_BITACORA.includes("ELIMINAR_RUTA"));
+  assert.strictEqual(getAccionBadgeClasses("ELIMINAR_RUTA"), "bg-rose-100 text-rose-800");
 });

@@ -1,4 +1,5 @@
 import { createAdminClient } from '@/lib/supabase/server';
+import { PG_FOREIGN_KEY_VIOLATION } from '@/lib/pgErrors';
 import { primero } from '@/utils/postgrest';
 import type { Json } from '@/types/database';
 import type {
@@ -14,12 +15,13 @@ import type {
 import type { AlcanceRutas } from '@/utils/rutaScope';
 import type { RutaNormalizada } from '@/utils/rutaValidation';
 
-export type RutaError = ErrorGeometriaRuta | 'invasion' | 'cobertura' | 'duplicado' | 'zona_invalida' | 'no_encontrada' | 'error';
+export type RutaError = ErrorGeometriaRuta | 'invasion' | 'cobertura' | 'duplicado' | 'zona_invalida' | 'en_uso' | 'no_encontrada' | 'error';
 export type RutaResultado<T> = { ok: true; data: T } | { ok: false; error: RutaError };
 
 export interface RutaBasica {
   id: number;
   codigo_ruta: string;
+  ruta: string;
   id_zona: number;
   id_sucursal: number;
 }
@@ -130,14 +132,14 @@ export async function exportarRutas(idsZona: number[], idRuta: number | null): P
 export async function obtenerRuta(id: number): Promise<RutaResultado<RutaBasica>> {
   const { data, error } = await createAdminClient()
     .from('rutas')
-    .select('id, codigo_ruta, id_zona, zonas!inner ( id_sucursal )')
+    .select('id, codigo_ruta, ruta, id_zona, zonas!inner ( id_sucursal )')
     .eq('id', id)
     .maybeSingle();
   if (error) return { ok: false, error: 'error' };
   if (!data) return { ok: false, error: 'no_encontrada' };
   const zona = primero(data.zonas);
   if (!zona) return { ok: false, error: 'error' };
-  return { ok: true, data: { id: data.id, codigo_ruta: data.codigo_ruta, id_zona: data.id_zona, id_sucursal: zona.id_sucursal } };
+  return { ok: true, data: { id: data.id, codigo_ruta: data.codigo_ruta, ruta: data.ruta, id_zona: data.id_zona, id_sucursal: zona.id_sucursal } };
 }
 
 /**
@@ -297,4 +299,15 @@ export async function trasladarRuta(
     error: data.error as RutaError,
     conflictos: todosLosConflictos(data, idsZonaEnAlcance),
   };
+}
+
+/**
+ * Elimina una ruta comercial. La base impide el borrado si tiene clientes asociados
+ * (ON DELETE RESTRICT -> 23503 -> 'en_uso') y limpia su planificación vigente (ON DELETE CASCADE).
+ */
+export async function eliminarRuta(id: number): Promise<RutaResultado<null>> {
+  const { data, error } = await createAdminClient().from('rutas').delete().eq('id', id).select('id');
+  if (error) return { ok: false, error: error.code === PG_FOREIGN_KEY_VIOLATION ? 'en_uso' : 'error' };
+  if (!data || data.length === 0) return { ok: false, error: 'no_encontrada' };
+  return { ok: true, data: null };
 }
